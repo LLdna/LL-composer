@@ -1,0 +1,36 @@
+<Window x:Class="LLComposer.MainWindow" xmlns="http://microsoft.com" xmlns:x="http://microsoft.com" Title="LL-Composer · 公路横断面部件编辑器" Width="1180" Height="740" Background="#1E1E24" Foreground="#F1F5F9" WindowStartupLocation="CenterScreen">
+  <DockPanel>
+    <ToolBarTray DockPanel.Dock="Top" Background="#25252D">
+      <ToolBar Background="#25252D" Foreground="#F1F5F9">
+        <Button Content="📄 新建预设" Click="OnNewPreset" Margin="2"/>
+        <Button Content="📂 打开(.llpart)" Click="OnOpen" Margin="2"/>
+        <Button Content="💾 保存(.llpart)" Click="OnSave" Margin="2"/>
+        <Separator/>
+        <Button Content="➡ 右幅镜像至左幅" Click="OnMirrorR2L" Foreground="#38BDF8" Margin="2"/>
+        <Button Content="⬅ 左幅镜像至右幅" Click="OnMirrorL2R" Foreground="#34D399" Margin="2"/>
+      </ToolBar>
+    </ToolBarTray>
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="460"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <TabControl Grid.Column="0" Background="#1E1E24" BorderThickness="0">
+        <TabItem Header="右幅设计"><DockPanel><StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4"><Button Content="+添加节点" Click="OnAddR" Margin="2"/><Button Content="-删除" Click="OnDelR" Margin="2"/><Button Content="↑上移" Click="OnUpR" Margin="2"/><Button Content="↓下移" Click="OnDownR" Margin="2"/></StackPanel><DataGrid x:Name="DgRight" AutoGenerateColumns="True" CanUserAddRows="False" CellEditEnding="OnGridEdited" Background="#25252D" Foreground="#111" RowHeight="24"/></DockPanel></TabItem>
+        <TabItem Header="左幅设计"><DockPanel><StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4"><Button Content="+添加节点" Click="OnAddL" Margin="2"/><Button Content="-删除" Click="OnDelL" Margin="2"/><Button Content="↑上移" Click="OnUpL" Margin="2"/><Button Content="↓下移" Click="OnDownL" Margin="2"/></StackPanel><DataGrid x:Name="DgLeft" AutoGenerateColumns="True" CanUserAddRows="False" CellEditEnding="OnGridEdited" Background="#25252D" Foreground="#111" RowHeight="24"/></DockPanel></TabItem>
+        <TabItem Header="公开参数"><DockPanel><StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4"><Button Content="+添加参数" Click="OnAddParam" Margin="2"/><Button Content="-删除" Click="OnDelParam" Margin="2"/></StackPanel><DataGrid x:Name="DgParams" AutoGenerateColumns="True" CanUserAddRows="False" CellEditEnding="OnGridEdited" Background="#25252D" Foreground="#111" RowHeight="24"/></DockPanel></TabItem>
+        <TabItem Header="闭合实体(算量)"><DockPanel><StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4"><Button Content="+添加实体" Click="OnAddShape" Margin="2"/><Button Content="-删除" Click="OnDelShape" Margin="2"/></StackPanel><DataGrid x:Name="DgShapes" AutoGenerateColumns="True" CanUserAddRows="False" CellEditEnding="OnGridEdited" Background="#25252D" Foreground="#111" RowHeight="24"/></DockPanel></TabItem>
+      </TabControl>
+      <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="#334155"/>
+      <DockPanel Grid.Column="2" Background="#0F172A">
+        <Border DockPanel.Dock="Bottom" Background="#1E293B" Padding="10,6">
+          <UniformGrid Columns="2">
+            <StackPanel Orientation="Horizontal" Margin="2"><TextBlock Text="地面中心高(m): " Width="95"/><Slider x:Name="SlGndY" Minimum="-6" Maximum="6" Value="-1.5" Width="130" ValueChanged="OnSimChanged"/><TextBlock x:Name="TxtGndY" Text="-1.5" Margin="6,0"/></StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="2"><TextBlock Text="地面横坡(%): " Width="95"/><Slider x:Name="SlGndS" Minimum="-20" Maximum="20" Value="2" Width="130" ValueChanged="OnSimChanged"/><TextBlock x:Name="TxtGndS" Text="2.0" Margin="6,0"/></StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="2"><TextBlock Text="右幅超高(%): " Width="95"/><Slider x:Name="SlSupR" Minimum="-6" Maximum="8" Value="-2" Width="130" ValueChanged="OnSimChanged"/><TextBlock x:Name="TxtSupR" Text="-2.0" Margin="6,0"/></StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="2"><TextBlock Text="左幅超高(%): " Width="95"/><Slider x:Name="SlSupL" Minimum="-6" Maximum="8" Value="-2" Width="130" ValueChanged="OnSimChanged"/><TextBlock x:Name="TxtSupL" Text="-2.0" Margin="6,0"/></StackPanel>
+          </UniformGrid>
+        </Border>
+        <TextBlock x:Name="TxtStats" DockPanel.Dock="Top" Padding="10,6" Background="#1E293B" Foreground="#38BDF8" FontWeight="Bold" Text="实时算量预览"/>
+        <Canvas x:Name="PreviewCanvas" ClipToBounds="True" SizeChanged="OnSimChanged" MouseWheel="OnCanvasWheel"/>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</Window>

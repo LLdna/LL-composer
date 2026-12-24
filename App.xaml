@@ -1,0 +1,5 @@
+<Application x:Class="LLComposer.App"
+             xmlns="http://microsoft.com"
+             xmlns:x="http://microsoft.com"
+             StartupUri="MainWindow.xaml">
+</Application>

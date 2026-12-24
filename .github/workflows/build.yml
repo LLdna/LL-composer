@@ -1,0 +1,12 @@
+name: Build LLComposer.exe
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: dotnet build LLComposer.csproj -c Release -o out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LLComposer-net48
+          path: out/LLComposer.exe
