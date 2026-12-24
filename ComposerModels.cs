@@ -4,7 +4,9 @@ using System.Data;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Web.Script.Serialization;
+using System.IO;
+using System.Runtime.Serialization.Json;
+using System.Text;
 
 namespace LLComposer;
 
@@ -44,8 +46,8 @@ public class SectionPartDoc
     public List<PartShape> Shapes { get; set; } = new();
     public void MirrorRightToLeft() { LeftSteps = RightSteps.Select(s => s.Clone()).ToList(); Shapes.RemoveAll(x => !x.IsRightSide); foreach (var sh in Shapes.Where(x => x.IsRightSide).ToList()) { var c = sh.Clone(); c.IsRightSide = false; Shapes.Add(c); } }
     public void MirrorLeftToRight() { RightSteps = LeftSteps.Select(s => s.Clone()).ToList(); Shapes.RemoveAll(x => x.IsRightSide); foreach (var sh in Shapes.Where(x => !x.IsRightSide).ToList()) { var c = sh.Clone(); c.IsRightSide = true; Shapes.Add(c); } }
-    public string ToJson() => new JavaScriptSerializer().Serialize(this);
-    public static SectionPartDoc FromJson(string json) => new JavaScriptSerializer().Deserialize<SectionPartDoc>(json) ?? new SectionPartDoc();
+    public string ToJson() { using var ms = new MemoryStream(); new DataContractJsonSerializer(typeof(SectionPartDoc)).WriteObject(ms, this); return Encoding.UTF8.GetString(ms.ToArray()); }
+    public static SectionPartDoc FromJson(string json) { using var ms = new MemoryStream(Encoding.UTF8.GetBytes(json)); return (SectionPartDoc)(new DataContractJsonSerializer(typeof(SectionPartDoc)).ReadObject(ms) ?? new SectionPartDoc()); }
     public static SectionPartDoc CreateDefaultPreset()
     {
         var doc = new SectionPartDoc
