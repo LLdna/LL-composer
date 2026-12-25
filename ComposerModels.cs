@@ -91,10 +91,10 @@ public static class ComposerEvaluator
     {
         if (gnd.Count == 0) return 0;
         if (x <= gnd[0].X) return gnd[0].Y;
-        if (x >= gnd[^1].X) return gnd[^1].Y;
+        if (x >= gnd[gnd.Count - 1].X) return gnd[gnd.Count - 1].Y;
         for (int i = 0; i < gnd.Count - 1; i++)
             if (x >= gnd[i].X && x <= gnd[i + 1].X) { double dx = gnd[i + 1].X - gnd[i].X; return Math.Abs(dx) < 1e-9 ? gnd[i].Y : gnd[i].Y + (gnd[i + 1].Y - gnd[i].Y) * (x - gnd[i].X) / dx; }
-        return gnd[^1].Y;
+        return gnd[gnd.Count - 1].Y;
     }
     public static EvalResult Simulate(SectionPartDoc doc, double groundCenterY, double groundSlopePct, double rightSuperPct, double leftSuperPct)
     {
