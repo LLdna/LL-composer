@@ -94,29 +94,39 @@ public partial class MainWindow : Window
             PreviewCanvas.Children.Add(pg);
         }
 
-        // 连线与坡度标注
-        foreach (var lk in res.Links)
-        {
+        // 闭合实体重心面积标注
+        foreach (var sh in res.Shapes) {
+            if (!sh.ShowArea || sh.Pts.Count < 3) continue;
+            var c = ToPx(sh.Pts.Average(q => q.X), sh.Pts.Average(q => q.Y));
+            var tb = new TextBlock { Text = $"{sh.Name}\n{sh.Area:F3}㎡", Foreground = Brushes.Cyan, FontSize = 9 };
+            Canvas.SetLeft(tb, c.X - 18); Canvas.SetTop(tb, c.Y - 12); PreviewCanvas.Children.Add(tb);
+        }
+        // 连线与坡度标注（受 MinLabelLen 过滤防重叠）
+        foreach (var lk in res.Links) {
             var p1 = ToPx(lk.X1, lk.Y1); var p2 = ToPx(lk.X2, lk.Y2);
             PreviewCanvas.Children.Add(new Line { X1 = p1.X, Y1 = p1.Y, X2 = p2.X, Y2 = p2.Y, Stroke = lk.IsEnvelope ? Brushes.LimeGreen : Brushes.Orange, StrokeThickness = lk.IsEnvelope ? 2.2 : 1.5 });
-            double dx = lk.X2 - lk.X1, dy = lk.Y2 - lk.Y1;
-            if (lk.LabelMode != LinkLabelMode.None && Math.Sqrt(dx * dx + dy * dy) > 0.3)
-            {
-                string lbl = lk.LabelMode == LinkLabelMode.CrossSlope ? $"{Math.Abs(dy / dx) * 100:F1}%" : (lk.LabelMode == LinkLabelMode.SlopeRatio && Math.Abs(dy) > 0.05 ? $"1:{Math.Abs(dx / dy):F2}" : $"{Math.Sqrt(dx * dx + dy * dy):F2}m");
+            double dx = lk.X2 - lk.X1, dy = lk.Y2 - lk.Y1, len = Math.Sqrt(dx * dx + dy * dy);
+            if (lk.LabelMode != LinkLabelMode.None && len >= lk.MinLabelLen) {
+                string lbl = lk.LabelMode == LinkLabelMode.CrossSlope ? $"{Math.Abs(dy / dx) * 100:F1}%" : (lk.LabelMode == LinkLabelMode.SlopeRatio && Math.Abs(dy) > 0.05 ? $"1:{Math.Abs(dx / dy):F2}" : (lk.LabelMode == LinkLabelMode.HeightDiff ? $"ΔH={Math.Abs(dy):F2}m" : $"{len:F2}m"));
                 var tb = new TextBlock { Text = lbl, Foreground = Brushes.Gold, FontSize = 10 };
-                Canvas.SetLeft(tb, (p1.X + p2.X) * 0.5 - 12); Canvas.SetTop(tb, (p1.Y + p2.Y) * 0.5 - 15);
-                PreviewCanvas.Children.Add(tb);
+                Canvas.SetLeft(tb, (p1.X + p2.X) * 0.5 - 12); Canvas.SetTop(tb, (p1.Y + p2.Y) * 0.5 - 15); PreviewCanvas.Children.Add(tb);
             }
         }
-
-        // 节点圆点与标注指示
-        foreach (var pt in res.Points)
-        {
+        // 节点圆点 + Civil 3D 原位引线标注与资料栏标记
+        foreach (var pt in res.Points) {
             var p = ToPx(pt.X, pt.Y);
-            var dot = new Ellipse { Width = 6, Height = 6, Fill = pt.Anno != PointAnnoStyle.None ? Brushes.Yellow : Brushes.White };
+            bool hasInPlace = pt.AnnoWhere == PointAnnoWhere.InPlace || pt.AnnoWhere == PointAnnoWhere.Both;
+            bool hasBand = pt.AnnoWhere == PointAnnoWhere.DataBand || pt.AnnoWhere == PointAnnoWhere.Both;
+            var dot = new Ellipse { Width = 6, Height = 6, Fill = hasInPlace ? Brushes.Yellow : (hasBand ? Brushes.DeepSkyBlue : Brushes.White) };
             Canvas.SetLeft(dot, p.X - 3); Canvas.SetTop(dot, p.Y - 3); PreviewCanvas.Children.Add(dot);
-            var tb = new TextBlock { Text = pt.Id, Foreground = Brushes.LightCyan, FontSize = 10 };
-            Canvas.SetLeft(tb, p.X + 4); Canvas.SetTop(tb, p.Y - 14); PreviewCanvas.Children.Add(tb);
+            string tag = pt.Id;
+            if (hasInPlace) {
+                string val = pt.AnnoWhat == PointAnnoWhat.ElevOnly ? $"{pt.Y:F3}" : (pt.AnnoWhat == PointAnnoWhat.OffsetOnly ? $"{Math.Abs(pt.X):F2}" : (pt.AnnoWhat == PointAnnoWhat.CodeAndElev ? $"{pt.Code} {pt.Y:F3}" : $"{Math.Abs(pt.X):F2}/{pt.Y:F3}"));
+                tag = $"{pt.Prefix}{val}";
+                PreviewCanvas.Children.Add(new Line { X1 = p.X, Y1 = p.Y, X2 = p.X, Y2 = p.Y - 18, Stroke = Brushes.Yellow, StrokeThickness = 1 });
+            }
+            var tb = new TextBlock { Text = tag, Foreground = hasInPlace ? Brushes.Yellow : Brushes.LightCyan, FontSize = 9 };
+            Canvas.SetLeft(tb, p.X + 3); Canvas.SetTop(tb, p.Y - (hasInPlace ? 28 : 14)); PreviewCanvas.Children.Add(tb);
         }
     }
 }
