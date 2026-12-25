@@ -96,10 +96,10 @@ public static class ComposerEvaluator
             if (x >= gnd[i].X && x <= gnd[i + 1].X) { double dx = gnd[i + 1].X - gnd[i].X; return Math.Abs(dx) < 1e-9 ? gnd[i].Y : gnd[i].Y + (gnd[i + 1].Y - gnd[i].Y) * (x - gnd[i].X) / dx; }
         return gnd[gnd.Count - 1].Y;
     }
-    public static EvalResult Simulate(SectionPartDoc doc, double groundCenterY, double groundSlopePct, double[][]? rightSlabs = null, double[][]? leftSlabs = null, double clearDepth = 0.30)
+    public static EvalResult Simulate(SectionPartDoc doc, double groundCenterY, double groundSlopePct, double[][]? rightSlabs = null, double[][]? leftSlabs = null, double rightStructSlope = -2.0, double leftStructSlope = -2.0, double clearDepth = 0.30, double[][]? customGround = null)
     {
         var res = new EvalResult();
-        for (double gx = -45; gx <= 45; gx += 1.0) { double gy = groundCenterY + gx * (groundSlopePct / 100.0); res.Ground.Add((gx, gy)); res.Cleared.Add((gx, gy - Math.Abs(clearDepth))); }
+        if (customGround != null && customGround.Length >= 2) { foreach (var g in customGround) { res.Ground.Add((g[0], g[1])); res.Cleared.Add((g[0], g[1] - Math.Abs(clearDepth))); } } else { for (double gx = -45; gx <= 45; gx += 1.0) { double gy = groundCenterY + gx * (groundSlopePct / 100.0); res.Ground.Add((gx, gy)); res.Cleared.Add((gx, gy - Math.Abs(clearDepth))); } }
         var baseVars = doc.Parameters.ToDictionary(p => p.Name, p => p.Value, StringComparer.OrdinalIgnoreCase);
         void RunSide(List<PartStep> steps, bool isRight)
         {
@@ -109,6 +109,7 @@ public static class ComposerEvaluator
             for (int i = 0; i < slabs.Length; i++) { vars[$"W{i + 1}"] = slabs[i][0]; vars[$"S{i + 1}"] = slabs[i][1]; }
             vars["SuperElev"] = vars["LaneSlope"] = slabs.Length > 0 ? slabs[0][1] : -2.0;
             vars["ShoulderSlope"] = slabs.Length > 1 ? slabs[1][1] : -3.0;
+            vars["StructSlope"] = isRight ? rightStructSlope : leftStructSlope;
             var ptMap = new Dictionary<string, (double X, double Y)>(StringComparer.OrdinalIgnoreCase) { ["Origin"] = (0, 0) };
             res.Points.Add(new EvalPoint { Id = "Origin", X = 0, Y = 0, Code = "Crown", Anno = PointAnnoStyle.DataBand, IsRight = isRight });
             foreach (var st in steps)
