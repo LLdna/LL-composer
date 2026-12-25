@@ -94,9 +94,9 @@ public partial class MainWindow : Window
             var p1 = ToPx(lk.X1, lk.Y1); var p2 = ToPx(lk.X2, lk.Y2);
             PreviewCanvas.Children.Add(new Line { X1 = p1.X, Y1 = p1.Y, X2 = p2.X, Y2 = p2.Y, Stroke = lk.IsEnvelope ? Brushes.LimeGreen : Brushes.Orange, StrokeThickness = lk.IsEnvelope ? 2.2 : 1.5 });
             double dx = lk.X2 - lk.X1, dy = lk.Y2 - lk.Y1;
-            if (lk.LabelMode != LinkLabelMode.None && Math.Hypot(dx, dy) > 0.3)
+            if (lk.LabelMode != LinkLabelMode.None && Math.Sqrt(dx * dx + dy * dy) > 0.3)
             {
-                string lbl = lk.LabelMode == LinkLabelMode.CrossSlope ? $"{Math.Abs(dy / dx) * 100:F1}%" : (lk.LabelMode == LinkLabelMode.SlopeRatio && Math.Abs(dy) > 0.05 ? $"1:{Math.Abs(dx / dy):F2}" : $"{Math.Hypot(dx, dy):F2}m");
+                string lbl = lk.LabelMode == LinkLabelMode.CrossSlope ? $"{Math.Abs(dy / dx) * 100:F1}%" : (lk.LabelMode == LinkLabelMode.SlopeRatio && Math.Abs(dy) > 0.05 ? $"1:{Math.Abs(dx / dy):F2}" : $"{Math.Sqrt(dx * dx + dy * dy):F2}m");
                 var tb = new TextBlock { Text = lbl, Foreground = Brushes.Gold, FontSize = 10 };
                 Canvas.SetLeft(tb, (p1.X + p2.X) * 0.5 - 12); Canvas.SetTop(tb, (p1.Y + p2.Y) * 0.5 - 15);
                 PreviewCanvas.Children.Add(tb);
