@@ -60,7 +60,7 @@ public class SectionPartDoc
                 new() { Id = "C1", FromId = "P1", Mode = StepMode.DeltaXY, Arg1 = "0", Arg2 = "0.15", PointCode = "Curb", PointAnno = PointAnnoStyle.None, LinkCode = "Curb", Layer = "HDM_附属构造", IsEnvelope = false, LinkLabel = LinkLabelMode.None },
                 new() { Id = "C2", FromId = "C1", Mode = StepMode.DeltaXY, Arg1 = "0.12", Arg2 = "0", PointCode = "Curb", PointAnno = PointAnnoStyle.None, LinkCode = "Curb", Layer = "HDM_附属构造", IsEnvelope = false, LinkLabel = LinkLabelMode.None },
                 new() { Id = "C3", FromId = "C2", Mode = StepMode.DeltaXY, Arg1 = "0.03", Arg2 = "-0.15", PointCode = "Curb", PointAnno = PointAnnoStyle.None, LinkCode = "Curb", Layer = "HDM_附属构造", IsEnvelope = false, LinkLabel = LinkLabelMode.None },
-                new() { Id = "P2", FromId = "P1", Mode = StepMode.WidthSlope, Arg1 = "ShoulderW", Arg2 = "-3.0", PointCode = "Shoulder", PointAnno = PointAnnoStyle.DataBand, LinkCode = "Top", Layer = "HDM_设计路面线", IsEnvelope = true, LinkLabel = LinkLabelMode.CrossSlope },
+                new() { Id = "P2", FromId = "P1", Mode = StepMode.WidthSlope, Arg1 = "ShoulderW", Arg2 = "ShoulderSlope", PointCode = "Shoulder", PointAnno = PointAnnoStyle.DataBand, LinkCode = "Top", Layer = "HDM_设计路面线", IsEnvelope = true, LinkLabel = LinkLabelMode.CrossSlope },
                 new() { Id = "S_Fill", FromId = "P2", Mode = StepMode.Daylight, Condition = StepCondition.FillOnly, Arg1 = "FillM", Arg2 = "8.0", BenchW = "1.5", BenchS = "-2.0", PointCode = "Toe", PointAnno = PointAnnoStyle.DataBand, LinkCode = "Slope", Layer = "HDM_设计边坡线", IsEnvelope = true, LinkLabel = LinkLabelMode.SlopeRatio },
                 new() { Id = "D1", FromId = "P2", Mode = StepMode.DeltaXY, Condition = StepCondition.CutOnly, Arg1 = "0.3", Arg2 = "-0.6", PointCode = "Ditch", PointAnno = PointAnnoStyle.None, LinkCode = "Ditch", Layer = "HDM_设计边坡线", IsEnvelope = true, LinkLabel = LinkLabelMode.None },
                 new() { Id = "D2", FromId = "D1", Mode = StepMode.DeltaXY, Condition = StepCondition.CutOnly, Arg1 = "0.6", Arg2 = "0", PointCode = "Ditch", PointAnno = PointAnnoStyle.None, LinkCode = "Ditch", Layer = "HDM_设计边坡线", IsEnvelope = true, LinkLabel = LinkLabelMode.None },
@@ -96,7 +96,7 @@ public static class ComposerEvaluator
             if (x >= gnd[i].X && x <= gnd[i + 1].X) { double dx = gnd[i + 1].X - gnd[i].X; return Math.Abs(dx) < 1e-9 ? gnd[i].Y : gnd[i].Y + (gnd[i + 1].Y - gnd[i].Y) * (x - gnd[i].X) / dx; }
         return gnd[gnd.Count - 1].Y;
     }
-    public static EvalResult Simulate(SectionPartDoc doc, double groundCenterY, double groundSlopePct, double rightSuperPct, double leftSuperPct, double clearDepth = 0.30)
+    public static EvalResult Simulate(SectionPartDoc doc, double groundCenterY, double groundSlopePct, double rightSuperPct, double leftSuperPct, double clearDepth = 0.30, double shoulderPct = -3.0, double medianPct = 0.0)
     {
         var res = new EvalResult();
         for (double gx = -45; gx <= 45; gx += 1.0) { double gy = groundCenterY + gx * (groundSlopePct / 100.0); res.Ground.Add((gx, gy)); res.Cleared.Add((gx, gy - Math.Abs(clearDepth))); }
@@ -104,7 +104,7 @@ public static class ComposerEvaluator
         void RunSide(List<PartStep> steps, bool isRight, double superPct)
         {
             double dir = isRight ? 1.0 : -1.0;
-            var vars = new Dictionary<string, double>(baseVars, StringComparer.OrdinalIgnoreCase) { ["SuperElev"] = superPct };
+            var vars = new Dictionary<string, double>(baseVars, StringComparer.OrdinalIgnoreCase) { ["SuperElev"] = superPct, ["LaneSlope"] = superPct, ["ShoulderSlope"] = shoulderPct, ["MedianSlope"] = medianPct };
             var ptMap = new Dictionary<string, (double X, double Y)>(StringComparer.OrdinalIgnoreCase) { ["Origin"] = (0, 0) };
             res.Points.Add(new EvalPoint { Id = "Origin", X = 0, Y = 0, Code = "Crown", Anno = PointAnnoStyle.DataBand, IsRight = isRight });
             foreach (var st in steps)

@@ -26,6 +26,8 @@
             <StackPanel Orientation="Horizontal" Margin="2"><TextBlock Text="地面横坡(%): " Width="95"/><Slider x:Name="SlGndS" Minimum="-20" Maximum="20" Value="2" Width="130" ValueChanged="OnSimChanged"/><TextBlock x:Name="TxtGndS" Text="2.0" Margin="6,0"/></StackPanel>
             <StackPanel Orientation="Horizontal" Margin="2"><TextBlock Text="右幅超高(%): " Width="95"/><Slider x:Name="SlSupR" Minimum="-6" Maximum="8" Value="-2" Width="130" ValueChanged="OnSimChanged"/><TextBlock x:Name="TxtSupR" Text="-2.0" Margin="6,0"/></StackPanel>
             <StackPanel Orientation="Horizontal" Margin="2"><TextBlock Text="左幅超高(%): " Width="95"/><Slider x:Name="SlSupL" Minimum="-6" Maximum="8" Value="-2" Width="130" ValueChanged="OnSimChanged"/><TextBlock x:Name="TxtSupL" Text="-2.0" Margin="6,0"/></StackPanel>
+<StackPanel Orientation="Horizontal" Margin="2"><TextBlock Text="土路肩坡(%): " Width="95"/><Slider x:Name="SlShld" Minimum="-8" Maximum="6" Value="-3" Width="130" ValueChanged="OnSimChanged"/><TextBlock x:Name="TxtShld" Text="-3.0" Margin="6,0"/></StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="2"><TextBlock Text="分隔带坡(%): " Width="95"/><Slider x:Name="SlMed" Minimum="-6" Maximum="6" Value="0" Width="130" ValueChanged="OnSimChanged"/><TextBlock x:Name="TxtMed" Text="0.0" Margin="6,0"/></StackPanel>
           </UniformGrid>
         </Border>
         <TextBlock x:Name="TxtStats" DockPanel.Dock="Top" Padding="10,6" Background="#1E293B" Foreground="#38BDF8" FontWeight="Bold" Text="实时算量预览"/>
