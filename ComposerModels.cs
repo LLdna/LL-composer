@@ -56,11 +56,11 @@ public class SectionPartDoc
             Parameters = new List<PartParam> { new() { Name = "LaneW", Label = "行车道宽(m)", Value = 3.75 }, new() { Name = "ShoulderW", Label = "土路肩宽(m)", Value = 0.75 }, new() { Name = "FillM", Label = "填坡率(1:m)", Value = 1.5 }, new() { Name = "CutM", Label = "挖坡率(1:m)", Value = 1.0 } },
             RightSteps = new List<PartStep>
             {
-                new() { Id = "P1", FromId = "Origin", Mode = StepMode.WidthSlope, Arg1 = "LaneW", Arg2 = "SuperElev", PointCode = "ETW", PointAnno = PointAnnoStyle.DataBand, LinkCode = "Top", Layer = "HDM_设计路面线", IsEnvelope = true, LinkLabel = LinkLabelMode.CrossSlope },
+                new() { Id = "P1", FromId = "Origin", Mode = StepMode.WidthSlope, Arg1 = "W1", Arg2 = "S1", PointCode = "ETW", PointAnno = PointAnnoStyle.DataBand, LinkCode = "Top", Layer = "HDM_设计路面线", IsEnvelope = true, LinkLabel = LinkLabelMode.CrossSlope },
                 new() { Id = "C1", FromId = "P1", Mode = StepMode.DeltaXY, Arg1 = "0", Arg2 = "0.15", PointCode = "Curb", PointAnno = PointAnnoStyle.None, LinkCode = "Curb", Layer = "HDM_附属构造", IsEnvelope = false, LinkLabel = LinkLabelMode.None },
                 new() { Id = "C2", FromId = "C1", Mode = StepMode.DeltaXY, Arg1 = "0.12", Arg2 = "0", PointCode = "Curb", PointAnno = PointAnnoStyle.None, LinkCode = "Curb", Layer = "HDM_附属构造", IsEnvelope = false, LinkLabel = LinkLabelMode.None },
                 new() { Id = "C3", FromId = "C2", Mode = StepMode.DeltaXY, Arg1 = "0.03", Arg2 = "-0.15", PointCode = "Curb", PointAnno = PointAnnoStyle.None, LinkCode = "Curb", Layer = "HDM_附属构造", IsEnvelope = false, LinkLabel = LinkLabelMode.None },
-                new() { Id = "P2", FromId = "P1", Mode = StepMode.WidthSlope, Arg1 = "ShoulderW", Arg2 = "ShoulderSlope", PointCode = "Shoulder", PointAnno = PointAnnoStyle.DataBand, LinkCode = "Top", Layer = "HDM_设计路面线", IsEnvelope = true, LinkLabel = LinkLabelMode.CrossSlope },
+                new() { Id = "P2", FromId = "P1", Mode = StepMode.WidthSlope, Arg1 = "W2", Arg2 = "S2", PointCode = "Shoulder", PointAnno = PointAnnoStyle.DataBand, LinkCode = "Top", Layer = "HDM_设计路面线", IsEnvelope = true, LinkLabel = LinkLabelMode.CrossSlope },
                 new() { Id = "S_Fill", FromId = "P2", Mode = StepMode.Daylight, Condition = StepCondition.FillOnly, Arg1 = "FillM", Arg2 = "8.0", BenchW = "1.5", BenchS = "-2.0", PointCode = "Toe", PointAnno = PointAnnoStyle.DataBand, LinkCode = "Slope", Layer = "HDM_设计边坡线", IsEnvelope = true, LinkLabel = LinkLabelMode.SlopeRatio },
                 new() { Id = "D1", FromId = "P2", Mode = StepMode.DeltaXY, Condition = StepCondition.CutOnly, Arg1 = "0.3", Arg2 = "-0.6", PointCode = "Ditch", PointAnno = PointAnnoStyle.None, LinkCode = "Ditch", Layer = "HDM_设计边坡线", IsEnvelope = true, LinkLabel = LinkLabelMode.None },
                 new() { Id = "D2", FromId = "D1", Mode = StepMode.DeltaXY, Condition = StepCondition.CutOnly, Arg1 = "0.6", Arg2 = "0", PointCode = "Ditch", PointAnno = PointAnnoStyle.None, LinkCode = "Ditch", Layer = "HDM_设计边坡线", IsEnvelope = true, LinkLabel = LinkLabelMode.None },
@@ -96,15 +96,19 @@ public static class ComposerEvaluator
             if (x >= gnd[i].X && x <= gnd[i + 1].X) { double dx = gnd[i + 1].X - gnd[i].X; return Math.Abs(dx) < 1e-9 ? gnd[i].Y : gnd[i].Y + (gnd[i + 1].Y - gnd[i].Y) * (x - gnd[i].X) / dx; }
         return gnd[gnd.Count - 1].Y;
     }
-    public static EvalResult Simulate(SectionPartDoc doc, double groundCenterY, double groundSlopePct, double rightSuperPct, double leftSuperPct, double clearDepth = 0.30, double shoulderPct = -3.0, double medianPct = 0.0)
+    public static EvalResult Simulate(SectionPartDoc doc, double groundCenterY, double groundSlopePct, double[][]? rightSlabs = null, double[][]? leftSlabs = null, double clearDepth = 0.30)
     {
         var res = new EvalResult();
         for (double gx = -45; gx <= 45; gx += 1.0) { double gy = groundCenterY + gx * (groundSlopePct / 100.0); res.Ground.Add((gx, gy)); res.Cleared.Add((gx, gy - Math.Abs(clearDepth))); }
         var baseVars = doc.Parameters.ToDictionary(p => p.Name, p => p.Value, StringComparer.OrdinalIgnoreCase);
-        void RunSide(List<PartStep> steps, bool isRight, double superPct)
+        void RunSide(List<PartStep> steps, bool isRight)
         {
             double dir = isRight ? 1.0 : -1.0;
-            var vars = new Dictionary<string, double>(baseVars, StringComparer.OrdinalIgnoreCase) { ["SuperElev"] = superPct, ["LaneSlope"] = superPct, ["ShoulderSlope"] = shoulderPct, ["MedianSlope"] = medianPct };
+            var slabs = (isRight ? rightSlabs : leftSlabs) ?? new[] { new[] { 3.75, -2.0 }, new[] { 0.75, -3.0 }, new[] { 0.5, -3.0 } };
+            var vars = new Dictionary<string, double>(baseVars, StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < slabs.Length; i++) { vars[$"W{i + 1}"] = slabs[i][0]; vars[$"S{i + 1}"] = slabs[i][1]; }
+            vars["SuperElev"] = vars["LaneSlope"] = slabs.Length > 0 ? slabs[0][1] : -2.0;
+            vars["ShoulderSlope"] = slabs.Length > 1 ? slabs[1][1] : -3.0;
             var ptMap = new Dictionary<string, (double X, double Y)>(StringComparer.OrdinalIgnoreCase) { ["Origin"] = (0, 0) };
             res.Points.Add(new EvalPoint { Id = "Origin", X = 0, Y = 0, Code = "Crown", Anno = PointAnnoStyle.DataBand, IsRight = isRight });
             foreach (var st in steps)
@@ -153,7 +157,7 @@ public static class ComposerEvaluator
                 if (pts.Count >= 3) { double a = 0; for (int i = 0; i < pts.Count; i++) { var p = pts[i]; var q = pts[(i + 1) % pts.Count]; a += p.X * q.Y - q.X * p.Y; } res.Shapes.Add(new EvalShape { Name = sh.Name, Layer = sh.Layer, Pts = pts, Area = Math.Abs(a) * 0.5 }); }
             }
         }
-        RunSide(doc.RightSteps, true, rightSuperPct); RunSide(doc.LeftSteps, false, leftSuperPct);
+        RunSide(doc.RightSteps, true); RunSide(doc.LeftSteps, false);
         var env = res.Links.Where(l => l.IsEnvelope).ToList();
         var deductShapes = doc.Shapes.Where(sh => sh.DeductFromEarthwork).Select(sh => res.Shapes.FirstOrDefault(rs => rs.Name == sh.Name && rs.Pts.Count >= 3)).Where(rs => rs != null).ToList();
         if (env.Count > 0)

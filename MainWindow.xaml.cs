@@ -69,7 +69,7 @@ public partial class MainWindow : Window
         if (PreviewCanvas == null || PreviewCanvas.ActualWidth < 20) return;
         TxtGndY.Text = SlGndY.Value.ToString("0.0"); TxtGndS.Text = SlGndS.Value.ToString("0.0");
         TxtSupR.Text = SlSupR.Value.ToString("0.0"); TxtSupL.Text = SlSupL.Value.ToString("0.0"); TxtShld.Text = SlShld.Value.ToString("0.0"); TxtMed.Text = SlMed.Value.ToString("0.0");
-        var res = ComposerEvaluator.Simulate(_doc, SlGndY.Value, SlGndS.Value, SlSupR.Value, SlSupL.Value, 0.30, SlShld.Value, SlMed.Value);
+        var res = ComposerEvaluator.Simulate(_doc, SlGndY.Value, SlGndS.Value, new[] { new[] { SlMed.Value, SlSupR.Value }, new[] { 0.75, SlShld.Value } }, new[] { new[] { SlMed.Value, SlSupL.Value }, new[] { 0.75, SlShld.Value } }, 0.30);
         string shTxt = string.Join(" | ", res.Shapes.Select(x => $"{x.Name}:{x.Area:F3}㎡"));
         TxtStats.Text = $"填方(净): {res.FillArea:F3}㎡   挖方(净): {res.CutArea:F3}㎡   清表: {res.ClearArea:F3}㎡" + (shTxt.Length > 0 ? $"   [{shTxt}]" : "");
 
