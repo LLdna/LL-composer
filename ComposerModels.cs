@@ -16,7 +16,7 @@ public enum PointAnnoStyle { None = 0, DataBand = 1, InPlace = 2, Both = 3 }
 public enum LinkLabelMode { None = 0, CrossSlope = 1, SlopeRatio = 2, Length = 3 }
 
 public class PartParam { public string Name { get; set; } = "W1"; public string Label { get; set; } = "参数"; public double Value { get; set; } = 3.75; }
-public class PartShape { public string Name { get; set; } = "路缘石"; public bool IsRightSide { get; set; } = true; public string PointIds { get; set; } = ""; public string Layer { get; set; } = "HDM_附属构造"; public PartShape Clone() => (PartShape)MemberwiseClone(); }
+public class PartShape { public string Name { get; set; } = "路缘石"; public bool IsRightSide { get; set; } = true; public string PointIds { get; set; } = ""; public string Layer { get; set; } = "HDM_附属构造"; public bool DeductFromEarthwork { get; set; } = true; public PartShape Clone() => (PartShape)MemberwiseClone(); }
 public class PartStep
 {
     public string Id { get; set; } = "P1";
@@ -76,7 +76,7 @@ public class SectionPartDoc
 public class EvalPoint { public string Id = ""; public double X, Y; public string Code = ""; public PointAnnoStyle Anno; public bool IsRight; }
 public class EvalLink { public double X1, Y1, X2, Y2; public string Code = "", Layer = ""; public bool IsEnvelope; public LinkLabelMode LabelMode; }
 public class EvalShape { public string Name = "", Layer = ""; public List<(double X, double Y)> Pts = new(); public double Area; }
-public class EvalResult { public List<EvalPoint> Points = new(); public List<EvalLink> Links = new(); public List<EvalShape> Shapes = new(); public List<(double X, double Y)> Ground = new(); public double FillArea, CutArea; }
+public class EvalResult { public List<EvalPoint> Points = new(); public List<EvalLink> Links = new(); public List<EvalShape> Shapes = new(); public List<(double X, double Y)> Ground = new(), Cleared = new(); public double FillArea, CutArea, ClearArea; public string Warning = ""; }
 public static class ComposerEvaluator
 {
     private static double EvalExpr(string expr, Dictionary<string, double> vars)
@@ -96,10 +96,10 @@ public static class ComposerEvaluator
             if (x >= gnd[i].X && x <= gnd[i + 1].X) { double dx = gnd[i + 1].X - gnd[i].X; return Math.Abs(dx) < 1e-9 ? gnd[i].Y : gnd[i].Y + (gnd[i + 1].Y - gnd[i].Y) * (x - gnd[i].X) / dx; }
         return gnd[gnd.Count - 1].Y;
     }
-    public static EvalResult Simulate(SectionPartDoc doc, double groundCenterY, double groundSlopePct, double rightSuperPct, double leftSuperPct)
+    public static EvalResult Simulate(SectionPartDoc doc, double groundCenterY, double groundSlopePct, double rightSuperPct, double leftSuperPct, double clearDepth = 0.30)
     {
         var res = new EvalResult();
-        for (double gx = -35; gx <= 35; gx += 1.0) res.Ground.Add((gx, groundCenterY + gx * (groundSlopePct / 100.0)));
+        for (double gx = -45; gx <= 45; gx += 1.0) { double gy = groundCenterY + gx * (groundSlopePct / 100.0); res.Ground.Add((gx, gy)); res.Cleared.Add((gx, gy - Math.Abs(clearDepth))); }
         var baseVars = doc.Parameters.ToDictionary(p => p.Name, p => p.Value, StringComparer.OrdinalIgnoreCase);
         void RunSide(List<PartStep> steps, bool isRight, double superPct)
         {
@@ -122,11 +122,13 @@ public static class ComposerEvaluator
                 }
                 else if (st.Mode == StepMode.Daylight)
                 {
-                    double m = Math.Max(0.05, EvalExpr(st.Arg1, vars)), maxH = Math.Max(0.5, EvalExpr(st.Arg2, vars));
+                    var mArr = st.Arg1.Split(',').Select(x => Math.Max(0.05, EvalExpr(x, vars))).ToArray();
+                    var hArr = st.Arg2.Split(',').Select(x => Math.Max(0.5, EvalExpr(x, vars))).ToArray();
                     double bw = Math.Max(0, EvalExpr(st.BenchW, vars)), bs = EvalExpr(st.BenchS, vars), sgn = isFill ? -1.0 : 1.0;
-                    double cx = p0.X, cy = p0.Y;
+                    double cx = p0.X, cy = p0.Y; bool landed = false;
                     for (int tier = 0; tier < 6; tier++)
                     {
+                        double m = mArr[Math.Min(tier, mArr.Length - 1)], maxH = hArr[Math.Min(tier, hArr.Length - 1)];
                         double endX = cx + dir * maxH * m, endY = cy + sgn * maxH; bool hit = false;
                         for (int k = 1; k <= 200; k++)
                         {
@@ -138,7 +140,7 @@ public static class ComposerEvaluator
                                 hit = true; break;
                             }
                         }
-                        if (hit) break;
+                        if (hit) { landed = true; break; }
                         res.Links.Add(new EvalLink { X1 = cx, Y1 = cy, X2 = endX, Y2 = endY, Code = st.LinkCode, Layer = st.Layer, IsEnvelope = true, LabelMode = st.LinkLabel });
                         cx = endX; cy = endY;
                         if (bw > 0) { double bx = cx + dir * bw, by = cy + bw * (bs / 100.0); res.Links.Add(new EvalLink { X1 = cx, Y1 = cy, X2 = bx, Y2 = by, Code = "Bench", Layer = st.Layer, IsEnvelope = true }); cx = bx; cy = by; }
@@ -153,10 +155,28 @@ public static class ComposerEvaluator
         }
         RunSide(doc.RightSteps, true, rightSuperPct); RunSide(doc.LeftSteps, false, leftSuperPct);
         var env = res.Links.Where(l => l.IsEnvelope).ToList();
+        var deductShapes = doc.Shapes.Where(sh => sh.DeductFromEarthwork).Select(sh => res.Shapes.FirstOrDefault(rs => rs.Name == sh.Name && rs.Pts.Count >= 3)).Where(rs => rs != null).ToList();
         if (env.Count > 0)
         {
             double x0 = env.Min(l => Math.Min(l.X1, l.X2)), x1 = env.Max(l => Math.Max(l.X1, l.X2));
-            for (double x = x0; x < x1; x += 0.05) { double xm = x + 0.025; var hl = env.FirstOrDefault(l => (xm >= l.X1 && xm <= l.X2) || (xm >= l.X2 && xm <= l.X1)); if (hl == null) continue; double t = Math.Abs(hl.X2 - hl.X1) < 1e-9 ? 0 : (xm - hl.X1) / (hl.X2 - hl.X1); double dy = hl.Y1 + (hl.Y2 - hl.Y1) * t - GroundYAt(res.Ground, xm); if (dy > 0) res.FillArea += dy * 0.05; else res.CutArea += -dy * 0.05; }
+            res.ClearArea = Math.Max(0, (x1 - x0) * Math.Abs(clearDepth));
+            for (double x = x0; x < x1; x += 0.05)
+            {
+                double xm = x + 0.025;
+                var hl = env.FirstOrDefault(l => (xm >= l.X1 && xm <= l.X2) || (xm >= l.X2 && xm <= l.X1));
+                if (hl == null) continue;
+                double t = Math.Abs(hl.X2 - hl.X1) < 1e-9 ? 0 : (xm - hl.X1) / (hl.X2 - hl.X1);
+                double topY = hl.Y1 + (hl.Y2 - hl.Y1) * t, baseY = GroundYAt(res.Cleared, xm);
+                double dy = topY - baseY;
+                if (dy > 0) res.FillArea += dy * 0.05; else res.CutArea += -dy * 0.05;
+                // 扣除当前垂直切片内的闭合实体重叠高度
+                foreach (var sh in deductShapes)
+                {
+                    var ys = new List<double>();
+                    for (int i = 0; i < sh!.Pts.Count; i++) { var a = sh.Pts[i]; var b = sh.Pts[(i + 1) % sh.Pts.Count]; if ((xm >= a.X && xm <= b.X) || (xm >= b.X && xm <= a.X)) { double dx = b.X - a.X; ys.Add(Math.Abs(dx) < 1e-9 ? a.Y : a.Y + (b.Y - a.Y) * (xm - a.X) / dx); } }
+                    if (ys.Count >= 2) { double hDed = ys.Max() - ys.Min(); if (dy > 0) res.FillArea = Math.Max(0, res.FillArea - hDed * 0.05); else res.CutArea = Math.Max(0, res.CutArea - hDed * 0.05); }
+                }
+            }
         }
         return res;
     }

@@ -14,13 +14,16 @@ namespace LLComposer;
 public partial class MainWindow : Window
 {
     private SectionPartDoc _doc = SectionPartDoc.CreateDefaultPreset();
-    private double _zoom = 1.0;
+    private double _zoom = 1.0, _panX = 0, _panY = 0; private Point? _dragStart;
 
     public MainWindow()
     {
         InitializeComponent();
         BindAll();
         Loaded += (_, _) => Redraw();
+        PreviewCanvas.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) { _zoom = 1; _panX = _panY = 0; Redraw(); } else { _dragStart = e.GetPosition(PreviewCanvas); PreviewCanvas.CaptureMouse(); } };
+        PreviewCanvas.MouseLeftButtonUp += (_, _) => { _dragStart = null; PreviewCanvas.ReleaseMouseCapture(); };
+        PreviewCanvas.MouseMove += (_, e) => { if (_dragStart.HasValue) { var cur = e.GetPosition(PreviewCanvas); _panX += cur.X - _dragStart.Value.X; _panY += cur.Y - _dragStart.Value.Y; _dragStart = cur; Redraw(); } };
     }
 
     private void BindAll()
@@ -68,17 +71,20 @@ public partial class MainWindow : Window
         TxtSupR.Text = SlSupR.Value.ToString("0.0"); TxtSupL.Text = SlSupL.Value.ToString("0.0");
         var res = ComposerEvaluator.Simulate(_doc, SlGndY.Value, SlGndS.Value, SlSupR.Value, SlSupL.Value);
         string shTxt = string.Join(" | ", res.Shapes.Select(x => $"{x.Name}:{x.Area:F3}㎡"));
-        TxtStats.Text = $"填方面积: {res.FillArea:F3}㎡   挖方面积: {res.CutArea:F3}㎡" + (shTxt.Length > 0 ? $"   [{shTxt}]" : "");
+        TxtStats.Text = $"填方(净): {res.FillArea:F3}㎡   挖方(净): {res.CutArea:F3}㎡   清表: {res.ClearArea:F3}㎡" + (shTxt.Length > 0 ? $"   [{shTxt}]" : "");
 
         PreviewCanvas.Children.Clear();
         double w = PreviewCanvas.ActualWidth, h = PreviewCanvas.ActualHeight;
         double sc = Math.Min(w / 24.0, h / 14.0) * _zoom;
-        Point ToPx(double x, double y) => new(w * 0.5 + x * sc, h * 0.45 - y * sc);
+        Point ToPx(double x, double y) => new(w * 0.5 + _panX + x * sc, h * 0.45 + _panY - y * sc);
 
         // 地面线
         var gPl = new Polyline { Stroke = Brushes.Gray, StrokeThickness = 1.5, StrokeDashArray = new DoubleCollection { 4, 3 } };
         foreach (var g in res.Ground) gPl.Points.Add(ToPx(g.X, g.Y));
         PreviewCanvas.Children.Add(gPl);
+        var cPl = new Polyline { Stroke = Brushes.Magenta, StrokeThickness = 1.2, StrokeDashArray = new DoubleCollection { 3, 3 } };
+        foreach (var c in res.Cleared) cPl.Points.Add(ToPx(c.X, c.Y));
+        PreviewCanvas.Children.Add(cPl);
 
         // 闭合实体填充
         foreach (var sh in res.Shapes)
